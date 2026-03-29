@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MatchForge AI</title>
+    <meta name="description" content="MatchForge AI - AI-powered job recommendation system utilizing NLP, embeddings, and RAG.">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        background: '#000000',
+                        foreground: '#ffffff',
+                        muted: '#888888',
+                        border: '#333333',
+                        accents: '#111111',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { scrollbar-width: thin; scrollbar-color: #333 #000; }
+        body { 
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #ffffff;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Next.js inspired clean borders and hover effects */
+        .vercel-card {
+            background-color: #000000;
+            border: 1px solid #333333;
+            border-radius: 8px;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .vercel-card:hover {
+            border-color: #666666;
+            background-color: #050505;
+        }
+        .vercel-button {
+            background-color: #ffffff;
+            color: #000000;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        .vercel-button:hover {
+            background-color: #f0f0f0;
+            transform: translateY(-1px);
+        }
+        .vercel-button-outline {
+            background-color: transparent;
+            color: #ffffff;
+            border: 1px solid #333333;
+            border-radius: 6px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .vercel-button-outline:hover {
+            background-color: #111111;
+            border-color: #666666;
+        }
+        
+        .upload-zone {
+            border: 1px dashed #333333;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #ffffff;
+            background-color: #050505;
+        }
+        
+        /* Subtle glow for the hero */
+        .hero-glow {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 800px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0) 70%);
+            pointer-events: none;
+            z-index: -1;
+        }
+        
+        .floating {
+            animation: float 6s ease-in-out infinite;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        .pulse-dot { animation: pulse-dot 2s infinite; }
+        @keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+        
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .match-bar { transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+        
+        .skeleton { 
+            background: linear-gradient(90deg, #111 25%, #222 50%, #111 75%); 
+            background-size: 200% 100%; 
+            animation: skeleton-loading 1.5s infinite; 
+        }
+        @keyframes skeleton-loading { to { background-position: -200% 0; } }
+
+        /* Typography tweaks */
+        h1, h2, h3 { letter-spacing: -0.02em; }
+        
+        /* Input styling */
+        .vercel-input {
+            background-color: #000;
+            border: 1px solid #333;
+            color: #fff;
+            border-radius: 6px;
+            transition: border-color 0.2s;
+        }
+        .vercel-input:focus {
+            border-color: #fff;
+            outline: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen relative overflow-x-hidden">
+    <div class="hero-glow"></div>
+
+    <!-- ========== NAVBAR ========== -->
+    <nav class="fixed top-0 w-full z-50 bg-black/80 backdrop-blur-md border-b border-border">
+        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                
+                <span class="text-sm font-semibold tracking-tight">MatchForge <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-500">AI</span></span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div id="statusIndicator" class="flex items-center gap-2 text-xs text-muted font-medium tracking-wide">
+                    <span class="w-2 h-2 rounded-full bg-yellow-500 pulse-dot" id="statusDot"></span>
+                    <span id="statusText">Connecting</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-4xl mx-auto px-6 pt-32 pb-24">
+        <!-- ========== HERO ========== -->
+        <section class="text-center mb-24 relative floating mt-10">
+            <h1 class="text-5xl sm:text-6xl font-extrabold mb-6 tracking-tight bg-clip-text text-transparent bg-linear-to-t bg-gradient-to-t from-neutral-200 to-neutral-500 text-center  selection:bg-red-300 selection:text-white">
+                Find Your Perfect Job Match<br class="hidden sm:block" /> with AI Precision
+            </h1>
+            <p class="text-muted text-lg max-w-2xl mx-auto mb-10 font-light leading-relaxed">
+                Upload your resume and let our AI analyze, match, and recommend the most relevant job opportunities using advanced embeddings and Retrieval-Augmented Generation (RAG).
+            </p>
+            
+            <div class="flex flex-wrap justify-center gap-3 text-xs font-medium tracking-wide text-muted mb-10">
+                <div class="flex items-center gap-1.5 px-4 py-2 border border-border rounded-full bg-black"><i data-lucide="cpu" class="w-4 h-4 text-purple-400"></i> High-accuracy job matching</div>
+                <div class="flex items-center gap-1.5 px-4 py-2 border border-border rounded-full bg-black"><i data-lucide="zap" class="w-4 h-4 text-yellow-400"></i> Lightning-fast search</div>
+                <div class="flex items-center gap-1.5 px-4 py-2 border border-border rounded-full bg-black"><i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i> Smart insights by Groq LLM</div>
+            </div>
+
+            <div class="flex justify-center gap-4">
+                <button onclick="document.getElementById('fileInput').click()" class="bg-white text-black px-8 py-3 rounded-md font-semibold hover:bg-gray-200 transition-colors flex items-center gap-2 shadow-[0_0_20px_rgba(255,255,255,0.15)]">
+                    <i data-lucide="upload" class="w-5 h-5"></i> Upload Resume
+                </button>
+                <button onclick="document.getElementById('filterSection').scrollIntoView({behavior: 'smooth'})" class="border border-border text-white px-8 py-3 rounded-md font-semibold hover:bg-accents transition-colors flex items-center gap-2">
+                    <i data-lucide="search" class="w-5 h-5"></i> Explore Jobs
+                </button>
+            </div>
+            
+            <p class="mt-8 text-xs text-muted font-mono uppercase tracking-widest opacity-60">Job matching, redefined.</p>
+        </section>
+
+        <!-- ========== SYSTEM STATUS ========== -->
+        <section id="systemStatus" class="mb-10 vercel-card p-6 hidden">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div class="flex items-center gap-8">
+                    <div>
+                        <div class="text-xs text-muted font-medium mb-1 tracking-wider uppercase">Jobs Loaded</div>
+                        <div class="text-xl font-mono" id="totalJobs">0</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-muted font-medium mb-1 tracking-wider uppercase">Index Status</div>
+                        <div class="text-xl font-mono" id="indexStatus"><span class="text-yellow-500">—</span></div>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button id="buildIndexBtn" onclick="buildIndex()" class="vercel-button-outline px-4 py-2 text-sm flex items-center gap-2">
+                        <i data-lucide="hammer" class="w-4 h-4"></i> Build Index
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== UPLOAD SECTION ========== -->
+        <div class="grid md:grid-cols-2 gap-6 mb-12">
+            <!-- Upload Zone -->
+            <section class="vercel-card p-6 flex flex-col h-full">
+                <h2 class="text-base font-semibold mb-4 flex items-center gap-2 border-b border-border pb-4">
+                    <i data-lucide="file-text" class="w-4 h-4 text-muted"></i> Resume
+                </h2>
+                <div id="uploadZone" class="upload-zone flex-1 flex flex-col items-center justify-center p-8 text-center cursor-pointer relative overflow-hidden"
+                     onclick="document.getElementById('fileInput').click()"
+                     ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                    
+                    <input type="file" id="fileInput" accept=".pdf" class="hidden" onchange="handleFileSelect(event)">
+                    
+                    <div id="uploadContent" class="flex flex-col items-center pointer-events-none">
+                        <div class="w-12 h-12 rounded-full border border-border flex items-center justify-center mb-4 bg-accents">
+                            <i data-lucide="upload-cloud" class="w-5 h-5 text-muted"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1">Click or drag PDF</p>
+                        <p class="text-xs text-muted">Max size 5MB</p>
+                    </div>
+
+                    <div id="uploadProgress" class="hidden w-full flex-col items-center">
+                        <i data-lucide="loader-2" class="w-6 h-6 spin text-white mb-3"></i>
+                        <p class="text-xs font-medium text-muted tracking-wide uppercase">Analyzing...</p>
+                    </div>
+
+                    <div id="uploadSuccess" class="hidden flex-col items-center w-full z-10">
+                        <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center mb-3">
+                            <i data-lucide="check" class="w-5 h-5 text-black"></i>
+                        </div>
+                        <p class="text-sm font-medium truncate w-full px-4" id="uploadedFileName">resume.pdf</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Resume Data Preview -->
+            <section class="vercel-card p-6 flex flex-col h-full" id="resumePreview">
+                <h2 class="text-base font-semibold mb-4 flex items-center gap-2 border-b border-border pb-4">
+                    <i data-lucide="scan-line" class="w-4 h-4 text-muted"></i> Analysis Extraction
+                </h2>
+                <div id="resumePlaceholder" class="flex-1 flex flex-col items-center justify-center text-muted">
+                    <i data-lucide="align-left" class="w-8 h-8 mb-3 opacity-50"></i>
+                    <p class="text-sm">Awaiting document upload</p>
+                </div>
+                
+                <div id="resumeData" class="hidden flex-1 overflow-y-auto pr-2 space-y-4">
+                    <!-- User Profile -->
+                    <div class="flex items-center gap-3 pb-3 border-b border-border">
+                        <div class="w-10 h-10 rounded bg-accents border border-border flex items-center justify-center font-mono text-sm" id="avatarInitial">U</div>
+                        <div>
+                            <div class="font-medium text-sm" id="resumeName">—</div>
+                            <div class="text-xs text-muted font-mono" id="resumeContact">—</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Professional Summary -->
+                    <div id="summaryContainer" class="hidden">
+                        <div class="text-[10px] font-bold text-muted uppercase tracking-widest pl-1 border-l border-border mb-2">Professional Summary</div>
+                        <div id="resumeSummary" class="text-xs text-muted leading-relaxed italic max-h-20 overflow-y-auto"></div>
+                    </div>
+                    
+                    <!-- Extracted Skills -->
+                    <div>
+                        <div class="text-[10px] font-bold text-muted uppercase tracking-widest pl-1 border-l border-border mb-2">Extracted Skills</div>
+                        <div id="skillTags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                    
+                    <!-- Experience Entities -->
+                    <div>
+                        <div class="text-[10px] font-bold text-muted uppercase tracking-widest pl-1 border-l border-border mb-2">Experience</div>
+                        <div id="experienceList" class="space-y-1.5 text-xs text-muted max-h-32 overflow-y-auto pr-1"></div>
+                    </div>
+                    
+                    <!-- Education -->
+                    <div id="educationContainer" class="hidden">
+                        <div class="text-[10px] font-bold text-muted uppercase tracking-widest pl-1 border-l border-border mb-2">Education</div>
+                        <div id="educationList" class="space-y-1.5 text-xs text-muted max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ========== SETTINGS / ACTIONS ========== -->
+        <section id="filterSection" class="mb-10 border-t border-border pt-10 hidden">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-lg font-semibold tracking-tight">Recommendation Parameters</h2>
+            </div>
+            
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div>
+                    <label class="block text-xs text-muted font-medium mb-1.5 uppercase tracking-wide">Location</label>
+                    <input type="text" id="filterLocation" placeholder="Remote, NYC" class="vercel-input w-full px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-muted font-medium mb-1.5 uppercase tracking-wide">Work Type</label>
+                    <select id="filterWorkType" class="vercel-input w-full px-3 py-2 text-sm appearance-none cursor-pointer">
+                        <option value="">Any type</option>
+                        <option value="Full-time">Full-time</option>
+                        <option value="Contract">Contract</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-muted font-medium mb-1.5 uppercase tracking-wide">Min Salary</label>
+                    <input type="number" id="filterSalary" placeholder="e.g. 100000" class="vercel-input w-full px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-muted font-medium mb-1.5 uppercase tracking-wide">Results</label>
+                    <input type="number" id="filterTopK" value="10" min="5" max="50" class="vercel-input w-full px-3 py-2 text-sm font-mono">
+                </div>
+            </div>
+            
+            <div class="flex gap-3 border-b border-border pb-10">
+                <button onclick="getRecommendations(false)" id="recBtn" class="vercel-button px-5 py-2.5 text-sm flex items-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4"></i> Search Jobs
+                </button>
+                <button onclick="getRecommendations(true)" id="ragBtn" class="vercel-button-outline px-5 py-2.5 text-sm flex items-center gap-2 group">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-muted group-hover:text-white transition-colors"></i> AI Suggest
+                </button>
+            </div>
+        </section>
+
+        <!-- ========== RAG RESPONSE PIPELINE ========== -->
+        <section id="ragResponse" class="mb-10 vercel-card p-6 hidden">
+            <div class="flex items-center gap-2 mb-4 border-b border-border pb-3">
+                <i data-lucide="bot" class="w-4 h-4 text-white"></i>
+                <h3 class="text-sm font-semibold">AI Synthesis</h3>
+            </div>
+            <div id="ragText" class="text-sm text-muted leading-relaxed whitespace-pre-wrap font-light"></div>
+        </section>
+
+        <!-- ========== RECOMMENDATION RESULTS ========== -->
+        <section id="recommendationsSection" class="hidden">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="font-medium text-sm">Matches</h3>
+                <span class="text-xs text-muted font-mono" id="resultCount">0 results</span>
+            </div>
+
+            <!-- Loading Skeleton -->
+            <div id="loadingSkeleton" class="hidden space-y-4">
+                <div class="vercel-card p-5"><div class="skeleton h-5 w-1/3 rounded mb-3"></div><div class="skeleton h-3 w-1/4 rounded mb-4"></div><div class="skeleton h-3 w-full rounded mb-1.5"></div><div class="skeleton h-3 w-5/6 rounded"></div></div>
+                <div class="vercel-card p-5"><div class="skeleton h-5 w-1/3 rounded mb-3"></div><div class="skeleton h-3 w-1/4 rounded mb-4"></div><div class="skeleton h-3 w-full rounded mb-1.5"></div><div class="skeleton h-3 w-5/6 rounded"></div></div>
+            </div>
+
+            <!-- Job Cards Component Array -->
+            <div id="jobCards" class="space-y-4 flex flex-col"></div>
+        </section>
+    </main>
+
+    <!-- ========== FOOTER ========== -->
+    <footer class="border-t border-border mt-auto">
+        <div class="max-w-4xl mx-auto px-6 py-8 flexitems-center justify-between text-xs text-muted">
+            <div class="flex items-center gap-2">
+                <i data-lucide="terminal-square" class="w-4 h-4"></i> AI Recommendation Engine
+            </div>
+        </div>
+    </footer>
+
+    <!-- ========== TOAST NOTIFICATION ========== -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 vercel-card px-4 py-3 shadow-2xl flex items-center gap-3 transition-opacity duration-200 opacity-0 pointer-events-none">
+        <div id="toastIconContainer"><i data-lucide="info" class="w-4 h-4 text-white"></i></div>
+        <span id="toastText" class="text-sm font-medium"></span>
+    </div>
+
+<script>
+// Initialize Icons
+lucide.createIcons();
+
+// State
+const API = '';
+let systemReady = false;
+
+// Toast Logic
+function showToast(msg, type = 'info', duration = 3000) {
+    const t = document.getElementById('toast');
+    const tt = document.getElementById('toastText');
+    const ti = document.getElementById('toastIconContainer');
+    
+    tt.textContent = msg;
+    
+    // Set icon based on type
+    let iconStr = 'info';
+    if (type === 'success') iconStr = 'check-circle';
+    if (type === 'error') iconStr = 'alert-circle';
+    if (type === 'loading') iconStr = 'loader-2';
+    
+    ti.innerHTML = `<i data-lucide="${iconStr}" class="w-4 h-4 ${type === 'loading' ? 'spin' : ''}"></i>`;
+    lucide.createIcons();
+    
+    t.classList.remove('opacity-0', 'pointer-events-none');
+    setTimeout(() => t.classList.add('opacity-0', 'pointer-events-none'), duration);
+}
+
+// System Health Check
+async function checkStatus() {
+    try {
+        const r = await fetch(`${API}/api/status`);
+        const d = await r.json();
+        
+        document.getElementById('systemStatus').classList.remove('hidden');
+        document.getElementById('totalJobs').textContent = d.total_jobs?.toLocaleString() || '0';
+
+        if (d.index_ready) {
+            document.getElementById('indexStatus').innerHTML = '<span class="text-white">Active</span>';
+            document.getElementById('buildIndexBtn').innerHTML = '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Rebuild';
+        } else {
+            document.getElementById('indexStatus').innerHTML = '<span class="text-yellow-500">Unbuilt</span>';
+        }
+
+        const dot = document.getElementById('statusDot');
+        const txt = document.getElementById('statusText');
+
+        if (d.jobs_loaded && d.index_ready) {
+            systemReady = true;
+            dot.className = 'w-2 h-2 rounded-full bg-white';
+            txt.textContent = 'System Ready';
+        } else if (d.jobs_loaded) {
+            dot.className = 'w-2 h-2 rounded-full bg-yellow-500 pulse-dot';
+            txt.textContent = 'Index Required';
+        } else {
+            dot.className = 'w-2 h-2 rounded-full bg-red-500';
+            txt.textContent = 'Data Offline';
+        }
+        lucide.createIcons();
+    } catch (e) {
+        document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-red-500';
+        document.getElementById('statusText').textContent = 'Disconnected';
+    }
+}
+
+// Build FAISS Index
+async function buildIndex() {
+    const btn = document.getElementById('buildIndexBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 spin"></i> Building...';
+    lucide.createIcons();
+    showToast('Indexing vectors... This takes a moment.', 'loading', 8000);
+    
+    try {
+        const r = await fetch(`${API}/api/index/build`, { method: 'POST' });
+        const d = await r.json();
+        if (r.ok) {
+            showToast(`Indexed ${d.total_jobs} vectors`, 'success');
+            checkStatus();
+        } else {
+            showToast(d.detail || 'Build Error', 'error');
+        }
+    } catch (e) {
+        showToast('Network Error', 'error');
+    }
+    
+    btn.disabled = false;
+    btn.innerHTML = '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Rebuild';
+    lucide.createIcons();
+}
+
+// Drag & Drop Handlers
+function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragover'); }
+function handleDragLeave(e) { e.currentTarget.classList.remove('dragover'); }
+function handleDrop(e) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+}
+function handleFileSelect(e) {
+    if (e.target.files[0]) uploadFile(e.target.files[0]);
+}
+
+// Process Resume
+async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Invalid format. PDF required.', 'error');
+        return;
+    }
+    document.getElementById('uploadContent').classList.add('hidden');
+    document.getElementById('uploadSuccess').classList.add('hidden');
+    document.getElementById('uploadProgress').classList.remove('hidden');
+    document.getElementById('uploadProgress').classList.add('flex');
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+        const r = await fetch(`${API}/api/upload-resume`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok) {
+            document.getElementById('uploadProgress').classList.add('hidden');
+            document.getElementById('uploadProgress').classList.remove('flex');
+            
+            document.getElementById('uploadSuccess').classList.remove('hidden');
+            document.getElementById('uploadSuccess').classList.add('flex');
+            document.getElementById('uploadedFileName').textContent = file.name;
+            
+            renderResumeData(d);
+            document.getElementById('filterSection').classList.remove('hidden');
+            showToast('Document parsed', 'success');
+        } else {
+            throw new Error(d.detail);
+        }
+    } catch (e) {
+        document.getElementById('uploadProgress').classList.add('hidden');
+        document.getElementById('uploadProgress').classList.remove('flex');
+        document.getElementById('uploadContent').classList.remove('hidden');
+        showToast('Parsing failed', 'error');
+    }
+}
+
+// Inject Parsed Resume
+function renderResumeData(d) {
+    document.getElementById('resumePlaceholder').classList.add('hidden');
+    document.getElementById('resumeData').classList.remove('hidden');
+    
+    // User profile
+    document.getElementById('resumeName').textContent = d.name || 'Anonymous User';
+    document.getElementById('avatarInitial').textContent = (d.name || 'U')[0].toUpperCase();
+    let contact = [d.email, d.phone].filter(Boolean);
+    document.getElementById('resumeContact').textContent = contact.join(' • ') || 'No contact parsed';
+
+    // Summary Section
+    if (d.summary && d.summary.trim()) {
+        document.getElementById('summaryContainer').classList.remove('hidden');
+        document.getElementById('resumeSummary').textContent = d.summary;
+    } else {
+        document.getElementById('summaryContainer').classList.add('hidden');
+    }
+
+    // Skills Section
+    const sEl = document.getElementById('skillTags');
+    sEl.innerHTML = '';
+    (d.skills || []).forEach(s => {
+        sEl.innerHTML += `<span class="px-2 py-0.5 rounded border border-border bg-accents text-[10px] whitespace-nowrap">${escapeHtml(s)}</span>`;
+    });
+    if (!d.skills?.length) sEl.innerHTML = '<span class="text-xs text-muted">None detected</span>';
+
+    // Experience Section
+    const eEl = document.getElementById('experienceList');
+    eEl.innerHTML = '';
+    (d.experience || []).forEach(exp => {
+        eEl.innerHTML += `<div class="truncate border-l-2 border-border pl-2">${escapeHtml(exp)}</div>`;
+    });
+    if (!d.experience?.length) eEl.innerHTML = '<div class="text-xs">None resolved</div>';
+
+    // Education Section
+    if (d.education && d.education.length > 0) {
+        document.getElementById('educationContainer').classList.remove('hidden');
+        const edEl = document.getElementById('educationList');
+        edEl.innerHTML = '';
+        d.education.forEach(edu => {
+            edEl.innerHTML += `<div class="truncate border-l-2 border-border pl-2">${escapeHtml(edu)}</div>`;
+        });
+    } else {
+        document.getElementById('educationContainer').classList.add('hidden');
+    }
+}
+
+// Retrieve API Jobs
+async function getRecommendations(useRAG = false) {
+    if (!systemReady) { showToast('Vector index offline', 'error'); return; }
+
+    const btn = useRAG ? document.getElementById('ragBtn') : document.getElementById('recBtn');
+    btn.disabled = true;
+    const origHTML = btn.innerHTML;
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 spin text-white"></i> ${useRAG ? 'Synthesizing...' : 'Querying...'}`;
+    lucide.createIcons();
+
+    document.getElementById('recommendationsSection').classList.remove('hidden');
+    document.getElementById('loadingSkeleton').classList.remove('hidden');
+    document.getElementById('jobCards').innerHTML = '';
+    document.getElementById('ragResponse').classList.add('hidden');
+
+    const form = new FormData();
+    form.append('top_k', document.getElementById('filterTopK').value || '10');
+    form.append('use_rag', useRAG);
+    
+    ['Location', 'WorkType', 'Salary'].forEach(f => {
+        const val = document.getElementById(`filter${f}`).value;
+        if (val) form.append(f === 'Salary' ? 'min_salary' : f.replace(/([A-Z])/g, '_$1').toLowerCase().replace(/^_/, ''), val);
+    });
+
+    if (useRAG) form.append('query', 'Explain objectively why these job roles align with the candidate profile based on technical requirements.');
+
+    try {
+        const r = await fetch(`${API}/api/recommend`, { method: 'POST', body: form });
+        const d = await r.json();
+        
+        if (r.ok) {
+            document.getElementById('loadingSkeleton').classList.add('hidden');
+            renderJobDeck(d.recommendations || []);
+            document.getElementById('resultCount').textContent = `${(d.recommendations || []).length} entities`;
+            
+            if (d.llm_response) {
+                document.getElementById('ragResponse').classList.remove('hidden');
+                document.getElementById('ragText').textContent = d.llm_response;
+            }
+        } else throw new Error(d.detail);
+    } catch (e) {
+        document.getElementById('loadingSkeleton').classList.add('hidden');
+        showToast('Inference error', 'error');
+    }
+    btn.disabled = false;
+    btn.innerHTML = origHTML;
+    lucide.createIcons();
+}
+
+// Draw Result Deck
+function renderJobDeck(jobs) {
+    const list = document.getElementById('jobCards');
+    
+    jobs.forEach((job, i) => {
+        const match = job.match_percentage || 0;
+        const colorClass = borderMatchColor(match);
+        const card = document.createElement('div');
+        card.className = 'vercel-card p-6';
+        
+        card.innerHTML = `
+            <div class="flex flex-col sm:flex-row gap-4 justify-between items-start mb-4">
+                <div>
+                    <h4 class="font-semibold text-lg text-white mb-1 tracking-tight leading-tight">${escapeHtml(job.title)}</h4>
+                    <div class="text-sm text-muted font-medium">${escapeHtml(job.company)}</div>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="font-mono text-xl tracking-tighter ${colorClass.text}">${match}%</span>
+                    <span class="text-[10px] text-muted uppercase tracking-widest pl-1 mt-0.5 border-l border-border">Match</span>
+                </div>
+            </div>
+            
+            <div class="h-1 w-full bg-border rounded-full mb-4 overflow-hidden">
+                <div class="h-full bg-white transition-all duration-700 ease-out" style="width: 0%" data-fill="${match}%"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 text-xs font-mono text-muted mb-4">
+                <span class="flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3 h-3"></i> ${escapeHtml(job.location)}</span>
+                <span class="flex items-center gap-1.5"><i data-lucide="briefcase" class="w-3 h-3"></i> ${escapeHtml(job.work_type)}</span>
+                <span class="flex items-center gap-1.5"><i data-lucide="banknote" class="w-3 h-3"></i> ${escapeHtml(job.salary_range)}</span>
+                ${job.remote_allowed ? '<span class="flex items-center gap-1.5 text-white/80 border border-border px-1.5 rounded"><i data-lucide="globe" class="w-3 h-3"></i> Remote</span>' : ''}
+            </div>
+            
+            <p class="text-sm text-muted leading-relaxed line-clamp-3 mb-5 font-light">
+                ${escapeHtml(job.description?.substring(0, 200))}...
+            </p>
+            
+            <div class="flex items-center gap-3 pt-4 border-t border-border">
+                <button onclick="requestExplanation(${job.index}, this)" class="text-xs font-medium text-white hover:text-muted transition-colors flex items-center gap-1.5">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Explain Match
+                </button>
+            </div>
+            
+            <div id="ai-reason-${job.index}" class="hidden mt-4 pt-4 border-t border-dashed border-border text-sm text-muted"></div>
+        `;
+        list.appendChild(card);
+    });
+    
+    lucide.createIcons();
+
+    setTimeout(() => {
+        list.querySelectorAll('[data-fill]').forEach(bar => {
+            bar.style.width = bar.getAttribute('data-fill');
+        });
+    }, 50);
+}
+
+// Call single inference
+async function requestExplanation(id, btn) {
+    const box = document.getElementById(`ai-reason-${id}`);
+    if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 spin"></i> Analyzing...';
+    lucide.createIcons();
+    
+    box.classList.remove('hidden');
+    box.innerHTML = '<span class="animate-pulse">Synthesizing parameters...</span>';
+
+    try {
+        const form = new FormData();
+        form.append('job_index', id);
+        const r = await fetch(`${API}/api/explain`, { method: 'POST', body: form });
+        const d = await r.json();
+        
+        if (r.ok) {
+            box.innerHTML = `<p class="font-light leading-relaxed"><span class="font-medium text-white">LLM Output:</span> ${escapeHtml(d.explanation)}</p>`;
+        } else throw new Error();
+    } catch (e) {
+        box.innerHTML = 'Analysis error';
+    }
+    btn.innerHTML = originalHTML;
+    lucide.createIcons();
+}
+
+function borderMatchColor(score) {
+    if (score >= 80) return { text: 'text-white' };
+    if (score >= 50) return { text: 'text-muted' };
+    return { text: 'text-border' };
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text).replace(/[&<>"']/g, function(m) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m];
+    });
+}
+
+// Standard Boot
+document.addEventListener('DOMContentLoaded', () => {
+    checkStatus();
+    setInterval(checkStatus, 45000);
+});
+</script>
+</body>
+</html>
