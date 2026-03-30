@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Review — MatchForge AI</title>
+    <meta name="description" content="AI-powered resume reviewer. Score, enhance, and generate professional resumes with advanced NLP.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        if (localStorage.theme === 'light') {
+            document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        background: 'hsl(var(--background))',
+                        foreground: 'hsl(var(--foreground))',
+                        muted: 'hsl(var(--muted))',
+                        border: 'hsl(var(--border))',
+                        accents: 'hsl(var(--accents))',
+                    },
+                    animation: {
+                        'fade-up': 'fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'fade-in': 'fadeIn 0.8s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --background: 0 0% 100%;
+            --foreground: 220 10% 10%;
+            --muted: 215 10% 45%;
+            --border: 214 20% 88%;
+            --accents: 210 20% 95%;
+        }
+        .dark {
+            --background: 0 0% 0%;
+            --foreground: 0 0% 100%;
+            --muted: 0 0% 53%;
+            --border: 0 0% 20%;
+            --accents: 0 0% 7%;
+        }
+
+        * { scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: hsl(var(--background));
+            color: hsl(var(--foreground));
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .vercel-card {
+            background-color: hsl(var(--background));
+            border: 1px solid hsl(var(--border));
+            border-radius: 12px;
+            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .vercel-card:hover { border-color: hsl(var(--muted)); }
+
+        .vercel-button {
+            background-color: hsl(var(--foreground));
+            color: hsl(var(--background));
+            border-radius: 8px;
+            font-weight: 600;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+        .vercel-button:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        .vercel-button-outline {
+            background-color: transparent;
+            color: hsl(var(--foreground));
+            border: 1px solid hsl(var(--border));
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .vercel-button-outline:hover {
+            background-color: hsl(var(--accents));
+            border-color: hsl(var(--muted));
+        }
+
+        .upload-zone {
+            border: 1px dashed hsl(var(--border));
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: hsl(var(--foreground));
+            background-color: hsl(var(--accents));
+        }
+
+        /* Navbar dropdown */
+        .nav-dropdown { position: relative; }
+        .nav-dropdown-menu {
+            position: absolute; top: 100%; left: 50%;
+            transform: translateX(-50%); min-width: 200px; padding-top: 8px;
+            opacity: 0; visibility: hidden;
+            transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
+            transform: translateX(-50%) translateY(4px); pointer-events: none;
+        }
+        .nav-dropdown:hover .nav-dropdown-menu {
+            opacity: 1; visibility: visible;
+            transform: translateX(-50%) translateY(0); pointer-events: auto;
+        }
+        .nav-dropdown-menu-inner {
+            background-color: hsl(var(--background));
+            border: 1px solid hsl(var(--border));
+            border-radius: 10px;
+            box-shadow: 0 12px 40px -8px rgba(0,0,0,0.12);
+            overflow: hidden;
+        }
+        .dark .nav-dropdown-menu-inner { box-shadow: 0 12px 40px -8px rgba(0,0,0,0.5); }
+        .nav-dropdown-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 16px; text-decoration: none;
+            color: hsl(var(--foreground)); font-size: 13px; font-weight: 500;
+            transition: background-color 0.1s ease;
+        }
+        .nav-dropdown-item:hover { background-color: hsl(var(--accents)); }
+        .nav-dropdown-item .item-desc { font-size: 11px; color: hsl(var(--muted)); font-weight: 400; }
+
+        /* Mesh grid */
+        .bg-mesh {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background-image:
+                linear-gradient(to right, rgba(59, 130, 246, 0.2) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(59, 130, 246, 0.2) 1px, transparent 1px);
+            background-size: 32px 32px;
+            mask-image: linear-gradient(to bottom, black 30%, transparent 90%);
+            -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 90%);
+            z-index: -2; pointer-events: none; opacity: 1;
+        }
+        .dark .bg-mesh {
+            background-image:
+                linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px),
+                linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px);
+            opacity: 0.5;
+        }
+
+        /* Score ring */
+        .score-ring { position: relative; width: 120px; height: 120px; }
+        .score-ring svg { transform: rotate(-90deg); }
+        .score-ring .ring-bg { stroke: hsl(var(--border)); }
+        .score-ring .ring-fill {
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .score-ring .score-value {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        h1, h2, h3 { letter-spacing: -0.02em; }
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .vercel-input {
+            background-color: hsl(var(--background));
+            border: 1px solid hsl(var(--border));
+            color: hsl(var(--foreground));
+            border-radius: 6px;
+            transition: border-color 0.2s;
+        }
+        .vercel-input:focus { border-color: hsl(var(--foreground)); outline: none; }
+
+        .animate-delay-100 { animation-delay: 100ms; }
+        .animate-delay-200 { animation-delay: 200ms; }
+        .animate-delay-300 { animation-delay: 300ms; }
+        .opacity-0-init { opacity: 0; }
+
+        .tab-active {
+            color: hsl(var(--foreground));
+            border-bottom: 2px solid hsl(var(--foreground));
+        }
+    </style>
+</head>
+<body class="min-h-screen relative overflow-x-hidden">
+    <div class="bg-mesh"></div>
+
+    <!-- ========== NAVBAR ========== -->
+    <nav class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-md border-b border-border transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-6">
+                <a href="/" class="text-sm font-semibold tracking-tight hover:opacity-80 transition-opacity">MatchForge <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-500">AI</span></a>
+                <div class="nav-dropdown">
+                    <button class="flex items-center gap-1 text-xs font-medium text-muted hover:text-foreground transition-colors py-1">
+                        Product <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                    </button>
+                    <div class="nav-dropdown-menu">
+                        <div class="nav-dropdown-menu-inner">
+                            <a href="/" class="nav-dropdown-item">
+                                <i data-lucide="briefcase" class="w-4 h-4 text-blue-500"></i>
+                                <div><div>Find Your Job</div><div class="item-desc">AI-powered job matching</div></div>
+                            </a>
+                            <a href="/resume-review" class="nav-dropdown-item">
+                                <i data-lucide="file-check" class="w-4 h-4 text-emerald-500"></i>
+                                <div><div>Resume Review</div><div class="item-desc">Score, enhance & generate</div></div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="themeToggle" class="p-1.5 rounded-md hover:bg-accents transition-colors border border-transparent hover:border-border text-muted hover:text-foreground" onclick="toggleTheme()" aria-label="Toggle Theme">
+                    <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto px-6 pt-28 pb-24">
+
+        <!-- ========== HERO ========== -->
+        <section class="text-center mb-16 opacity-0-init animate-fade-up">
+            <h1 class="text-4xl sm:text-5xl font-extrabold mb-4 tracking-tight bg-clip-text text-transparent bg-gradient-to-br from-emerald-600 to-teal-500 dark:bg-gradient-to-t dark:from-neutral-200 dark:to-neutral-500">
+                AI Resume Reviewer
+            </h1>
+            <p class="text-muted text-base max-w-xl mx-auto font-light leading-relaxed">
+                Score your resume, get AI-powered improvements, compare against job descriptions, and generate polished PDFs.
+            </p>
+        </section>
+
+        <!-- ========== UPLOAD ========== -->
+        <section class="mb-10 opacity-0-init animate-fade-up animate-delay-100">
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- Upload Zone -->
+                <div class="vercel-card p-6">
+                    <h2 class="text-sm font-semibold mb-4 flex items-center gap-2 border-b border-border pb-3">
+                        <i data-lucide="file-text" class="w-4 h-4 text-muted"></i> Upload Resume
+                    </h2>
+                    <div id="uploadZone" class="upload-zone flex flex-col items-center justify-center p-8 text-center cursor-pointer"
+                         onclick="document.getElementById('fileInput').click()"
+                         ondragover="handleDragOver(event)" ondrop="handleDrop(event)" ondragleave="handleDragLeave(event)">
+                        <input type="file" id="fileInput" accept=".pdf" class="hidden" onchange="handleFileSelect(event)">
+                        <div id="uploadContent" class="flex flex-col items-center pointer-events-none">
+                            <div class="w-12 h-12 rounded-full border border-border flex items-center justify-center mb-4 bg-accents">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 text-muted"></i>
+                            </div>
+                            <p class="text-sm font-medium mb-1">Click or drag PDF</p>
+                            <p class="text-xs text-muted">Max size 5MB</p>
+                        </div>
+                        <div id="uploadProgress" class="hidden flex-col items-center">
+                            <i data-lucide="loader-2" class="w-6 h-6 spin text-muted mb-3"></i>
+                            <p class="text-xs font-medium text-muted tracking-wide uppercase">Analyzing...</p>
+                        </div>
+                        <div id="uploadSuccess" class="hidden flex-col items-center w-full">
+                            <div class="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center mb-3 text-white">
+                                <i data-lucide="check" class="w-5 h-5"></i>
+                            </div>
+                            <p class="text-sm font-medium truncate w-full px-4" id="uploadedFileName">resume.pdf</p>
+                        </div>
+                    </div>
+                    <!-- Target Role -->
+                    <div class="mt-4 relative" id="targetRoleContainer">
+                        <label class="block text-xs text-muted font-medium mb-1.5 uppercase tracking-wide">Target Role (optional)</label>
+                        <div class="relative">
+                            <input type="text" id="targetRole" placeholder="e.g. Senior Data Scientist" autocomplete="off" class="vercel-input w-full px-3 py-2 text-sm pr-10 cursor-text" onfocus="document.getElementById('roleDropdown').classList.remove('hidden')" oninput="filterRoles()">
+                            <i data-lucide="chevron-down" class="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none"></i>
+                        </div>
+                        <!-- Dropdown Menu -->
+                        <div id="roleDropdown" class="hidden absolute z-50 w-full mt-1 bg-[#111] border border-border rounded-md shadow-xl max-h-60 overflow-y-auto vercel-scrollbar text-sm">
+                            <div class="p-1" id="roleOptions">
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Software Engineer')">Software Engineer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Senior Software Engineer')">Senior Software Engineer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Frontend Developer')">Frontend Developer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Backend Developer')">Backend Developer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Full Stack Developer')">Full Stack Developer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('DevOps Engineer')">DevOps Engineer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Data Scientist')">Data Scientist</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Data Analyst')">Data Analyst</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Machine Learning Engineer')">Machine Learning Engineer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Product Manager')">Product Manager</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('UI/UX Designer')">UI/UX Designer</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('System Administrator')">System Administrator</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Cloud Architect')">Cloud Architect</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Accountant')">Accountant</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Financial Analyst')">Financial Analyst</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Marketing Manager')">Marketing Manager</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Sales Representative')">Sales Representative</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Human Resources Manager')">Human Resources Manager</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Operations Manager')">Operations Manager</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Legal Counsel')">Legal Counsel</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Registered Nurse')">Registered Nurse</div>
+                                <div class="px-3 py-2 rounded-sm cursor-pointer hover:bg-[#222] transition-colors" onclick="selectRole('Mechanical Engineer')">Mechanical Engineer</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="scoreBtn" onclick="scoreResume()" disabled class="vercel-button w-full mt-4 px-4 py-2.5 text-sm flex items-center justify-center gap-2 opacity-50 cursor-not-allowed">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Analyze & Score
+                    </button>
+                </div>
+
+                <!-- Quick Preview -->
+                <div class="vercel-card p-6">
+                    <h2 class="text-sm font-semibold mb-4 flex items-center gap-2 border-b border-border pb-3">
+                        <i data-lucide="scan-line" class="w-4 h-4 text-muted"></i> Resume Preview
+                    </h2>
+                    <div id="previewPlaceholder" class="flex-1 flex flex-col items-center justify-center text-muted py-12">
+                        <i data-lucide="align-left" class="w-8 h-8 mb-3 opacity-50"></i>
+                        <p class="text-sm">Upload a resume to preview</p>
+                    </div>
+                    <div id="previewData" class="hidden space-y-3 text-sm">
+                        <div class="flex items-center gap-3 pb-3 border-b border-border">
+                            <div class="w-10 h-10 rounded bg-accents border border-border flex items-center justify-center font-mono text-sm" id="prevAvatar">U</div>
+                            <div>
+                                <div class="font-medium" id="prevName">—</div>
+                                <div class="text-xs text-muted font-mono" id="prevContact">—</div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold text-muted uppercase tracking-widest mb-1">Skills</div>
+                            <div id="prevSkills" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== SCORE DASHBOARD ========== -->
+        <section id="scoreDashboard" class="mb-10 hidden">
+            <h2 class="text-lg font-semibold mb-6 tracking-tight flex items-center gap-2">
+                <i data-lucide="gauge" class="w-5 h-5 text-muted"></i> Score Dashboard
+            </h2>
+            <div class="grid md:grid-cols-5 gap-4 mb-6">
+                <!-- ATS Score Ring -->
+                <div class="vercel-card p-6 flex flex-col items-center justify-center md:col-span-2">
+                    <div class="score-ring mb-3">
+                        <svg width="120" height="120" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="52" fill="none" stroke-width="8" class="ring-bg"/>
+                            <circle id="atsRing" cx="60" cy="60" r="52" fill="none" stroke-width="8" class="ring-fill"
+                                    stroke="currentColor" stroke-dasharray="326.73" stroke-dashoffset="326.73"/>
+                        </svg>
+                        <div class="score-value">
+                            <span id="atsScoreNum" class="text-3xl font-bold">0</span>
+                            <span class="text-[10px] text-muted uppercase tracking-widest">ATS Score</span>
+                        </div>
+                    </div>
+                    <div id="qualityLabel" class="text-xs font-semibold px-3 py-1 rounded-full bg-accents border border-border">—</div>
+                </div>
+                <!-- Sub-scores -->
+                <div class="md:col-span-3 grid grid-cols-2 gap-3">
+                    <div class="vercel-card p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-muted font-medium">Skills</span>
+                            <span id="skillScoreNum" class="text-sm font-bold">0</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-border rounded-full overflow-hidden">
+                            <div id="skillBar" class="h-full bg-blue-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="vercel-card p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-muted font-medium">Grammar</span>
+                            <span id="grammarScoreNum" class="text-sm font-bold">0</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-border rounded-full overflow-hidden">
+                            <div id="grammarBar" class="h-full bg-emerald-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="vercel-card p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-muted font-medium">Keywords</span>
+                            <span id="keywordScoreNum" class="text-sm font-bold">0</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-border rounded-full overflow-hidden">
+                            <div id="keywordBar" class="h-full bg-purple-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="vercel-card p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-muted font-medium">Structure</span>
+                            <span id="structureScoreNum" class="text-sm font-bold">0</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-border rounded-full overflow-hidden">
+                            <div id="structureBar" class="h-full bg-orange-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Feedback -->
+            <div id="feedbackPanel" class="vercel-card p-5">
+                <h3 class="text-sm font-semibold mb-3 flex items-center gap-2">
+                    <i data-lucide="message-square" class="w-4 h-4 text-muted"></i> Recommendations
+                </h3>
+                <div id="feedbackList" class="space-y-2 text-sm text-muted mb-6"></div>
+                
+                <div class="pt-4 border-t border-border">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i> What to Add to Improve Score
+                        </h3>
+                        <button id="getGuideBtn" onclick="getImprovementGuide()" class="text-xs px-3 py-1.5 rounded-md bg-accents border border-border hover:bg-hover active:scale-95 transition-all transition-colors flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i> Get Global Standards Guide
+                        </button>
+                    </div>
+                    <div id="improvementGuideList" class="space-y-3 text-sm text-muted hidden">
+                        <!-- Guide dynamically added here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== TABS: Enhance / Compare / Generate ========== -->
+        <section id="toolsSection" class="hidden">
+            <div class="flex gap-6 border-b border-border mb-6">
+                <button class="tab-btn tab-active pb-2 text-sm font-medium transition-colors" data-tab="enhance" onclick="switchTab('enhance')">
+                    <i data-lucide="sparkles" class="w-4 h-4 inline mr-1"></i>AI Enhance
+                </button>
+                <button class="tab-btn pb-2 text-sm font-medium text-muted transition-colors" data-tab="compare" onclick="switchTab('compare')">
+                    <i data-lucide="git-compare" class="w-4 h-4 inline mr-1"></i>Compare JD
+                </button>
+                <button class="tab-btn pb-2 text-sm font-medium text-muted transition-colors" data-tab="generate" onclick="switchTab('generate')">
+                    <i data-lucide="download" class="w-4 h-4 inline mr-1"></i>Generate PDF
+                </button>
+            </div>
+
+            <!-- Enhance Tab -->
+            <div id="tab-enhance" class="tab-content">
+                <div class="grid md:grid-cols-2 gap-4 mb-4">
+                    <button onclick="enhanceResume('bullets')" class="vercel-button-outline px-4 py-3 text-sm flex items-center gap-2">
+                        <i data-lucide="pen-line" class="w-4 h-4"></i> Rewrite Bullets
+                    </button>
+                    <button onclick="enhanceResume('summary')" class="vercel-button-outline px-4 py-3 text-sm flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4"></i> Generate Summary
+                    </button>
+                    <button onclick="enhanceResume('skills')" class="vercel-button-outline px-4 py-3 text-sm flex items-center gap-2">
+                        <i data-lucide="lightbulb" class="w-4 h-4"></i> Suggest Skills
+                    </button>
+                    <button onclick="enhanceResume('ats')" class="vercel-button-outline px-4 py-3 text-sm flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i> ATS Tips
+                    </button>
+                </div>
+                <div id="enhanceResults" class="vercel-card p-5 hidden">
+                    <div id="enhanceContent" class="text-sm text-muted space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- Compare Tab -->
+            <div id="tab-compare" class="tab-content hidden">
+                <div class="vercel-card p-5 mb-4">
+                    <label class="block text-xs text-muted font-medium mb-2 uppercase tracking-wide">Paste Job Description</label>
+                    <textarea id="jdInput" rows="6" class="vercel-input w-full px-3 py-2 text-sm resize-none" placeholder="Paste the full job description here..."></textarea>
+                    <button onclick="compareResume()" class="vercel-button mt-3 px-5 py-2.5 text-sm flex items-center gap-2">
+                        <i data-lucide="git-compare" class="w-4 h-4"></i> Compare
+                    </button>
+                </div>
+                <div id="compareResults" class="hidden space-y-4">
+                    <div class="vercel-card p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-semibold">Similarity Score</h3>
+                            <span id="simScore" class="text-2xl font-bold">0%</span>
+                        </div>
+                        <div id="simLevel" class="text-xs text-muted mb-3">—</div>
+                        <div class="h-2 w-full bg-border rounded-full overflow-hidden">
+                            <div id="simBar" class="h-full bg-blue-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div class="vercel-card p-5">
+                            <h3 class="text-xs font-semibold text-emerald-500 mb-2 uppercase tracking-wider">✓ Matching Keywords</h3>
+                            <div id="matchingKW" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+                        <div class="vercel-card p-5">
+                            <h3 class="text-xs font-semibold text-red-400 mb-2 uppercase tracking-wider">✗ Missing Keywords</h3>
+                            <div id="missingKW" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generate Tab -->
+            <div id="tab-generate" class="tab-content hidden">
+                <div class="vercel-card p-5">
+                    <h3 class="text-sm font-semibold mb-4">Choose Template</h3>
+                    <div id="templateGrid" class="grid grid-cols-3 gap-3 mb-6"></div>
+                    <button onclick="generatePDF()" class="vercel-button px-6 py-2.5 text-sm flex items-center gap-2">
+                        <i data-lucide="download" class="w-4 h-4"></i> Generate & Download PDF
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 vercel-card px-4 py-3 shadow-2xl flex items-center gap-3 transition-opacity duration-200 opacity-0 pointer-events-none">
+        <div id="toastIconContainer"><i data-lucide="info" class="w-4 h-4"></i></div>
+        <span id="toastText" class="text-sm font-medium"></span>
+    </div>
+
+<script>
+lucide.createIcons();
+
+const API = '';
+let resumeUploaded = false;
+let selectedTemplate = 'template1';
+
+// ─── Dropdown Logic ─────────────────────────────────
+function filterRoles() {
+    const input = document.getElementById('targetRole').value.toLowerCase();
+    const options = document.getElementById('roleOptions').children;
+    let hasVisible = false;
+    for (let i = 0; i < options.length; i++) {
+        const text = options[i].textContent.toLowerCase();
+        if (text.includes(input)) {
+            options[i].style.display = 'block';
+            hasVisible = true;
+        } else {
+            options[i].style.display = 'none';
+        }
+    }
+}
+
+function selectRole(role) {
+    document.getElementById('targetRole').value = role;
+    document.getElementById('roleDropdown').classList.add('hidden');
+}
+
+// Close dropdown on outside click
+document.addEventListener('click', (e) => {
+    if (!document.getElementById('targetRoleContainer').contains(e.target)) {
+        document.getElementById('roleDropdown').classList.add('hidden');
+    }
+});
+
+// ─── Theme ──────────────────────────────────────────
+function toggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    localStorage.theme = isDark ? 'dark' : 'light';
+    const icon = document.getElementById('themeIcon');
+    icon.setAttribute('data-lucide', isDark ? 'moon' : 'sun');
+    lucide.createIcons();
+}
+
+// ─── Toast ──────────────────────────────────────────
+function showToast(msg, type = 'info', duration = 3000) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastText').textContent = msg;
+    const ti = document.getElementById('toastIconContainer');
+    let icon = 'info';
+    if (type === 'success') icon = 'check-circle';
+    if (type === 'error') icon = 'alert-circle';
+    if (type === 'loading') icon = 'loader-2';
+    ti.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 ${type === 'loading' ? 'spin' : ''}"></i>`;
+    lucide.createIcons();
+    t.classList.remove('opacity-0', 'pointer-events-none');
+    setTimeout(() => t.classList.add('opacity-0', 'pointer-events-none'), duration);
+}
+
+// ─── File Handling ──────────────────────────────────
+function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragover'); }
+function handleDragLeave(e) { e.currentTarget.classList.remove('dragover'); }
+function handleDrop(e) { e.preventDefault(); e.currentTarget.classList.remove('dragover'); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); }
+function handleFileSelect(e) { if (e.target.files[0]) uploadFile(e.target.files[0]); }
+
+async function uploadFile(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('PDF files only', 'error');
+        return;
+    }
+    document.getElementById('uploadContent').classList.add('hidden');
+    document.getElementById('uploadSuccess').classList.add('hidden');
+    document.getElementById('uploadProgress').classList.remove('hidden');
+    document.getElementById('uploadProgress').classList.add('flex');
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+        const r = await fetch(`${API}/api/upload-resume`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok) {
+            document.getElementById('uploadProgress').classList.add('hidden');
+            document.getElementById('uploadProgress').classList.remove('flex');
+            document.getElementById('uploadSuccess').classList.remove('hidden');
+            document.getElementById('uploadSuccess').classList.add('flex');
+            document.getElementById('uploadedFileName').textContent = file.name;
+
+            renderPreview(d);
+            resumeUploaded = true;
+            const btn = document.getElementById('scoreBtn');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            showToast('Resume parsed successfully', 'success');
+        } else {
+            throw new Error(d.detail);
+        }
+    } catch (e) {
+        document.getElementById('uploadProgress').classList.add('hidden');
+        document.getElementById('uploadProgress').classList.remove('flex');
+        document.getElementById('uploadContent').classList.remove('hidden');
+        showToast('Upload failed', 'error');
+    }
+}
+
+function renderPreview(d) {
+    document.getElementById('previewPlaceholder').classList.add('hidden');
+    document.getElementById('previewData').classList.remove('hidden');
+    document.getElementById('prevName').textContent = d.name || 'Unknown';
+    document.getElementById('prevAvatar').textContent = (d.name || 'U')[0].toUpperCase();
+    const contact = [d.email, d.phone].filter(Boolean);
+    document.getElementById('prevContact').textContent = contact.join(' • ') || 'No contact';
+    const skillsEl = document.getElementById('prevSkills');
+    skillsEl.innerHTML = '';
+    (d.skills || []).forEach(s => {
+        skillsEl.innerHTML += `<span class="px-2 py-0.5 rounded border border-border bg-accents text-[10px]">${esc(s)}</span>`;
+    });
+    if (!d.skills?.length) skillsEl.innerHTML = '<span class="text-xs text-muted">None detected</span>';
+}
+
+// ─── Score Resume ───────────────────────────────────
+async function scoreResume() {
+    if (!resumeUploaded) return;
+    const btn = document.getElementById('scoreBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 spin"></i> Scoring...';
+    lucide.createIcons();
+    showToast('Analyzing resume...', 'loading', 8000);
+
+    const form = new FormData();
+    const role = document.getElementById('targetRole').value;
+    if (role) form.append('target_role', role);
+
+    try {
+        const r = await fetch(`${API}/api/resume/score`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok) {
+            renderScores(d);
+            document.getElementById('scoreDashboard').classList.remove('hidden');
+            document.getElementById('toolsSection').classList.remove('hidden');
+            loadTemplates();
+            showToast('Analysis complete', 'success');
+        } else throw new Error(d.detail);
+    } catch (e) {
+        showToast('Scoring failed: ' + e.message, 'error');
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i data-lucide="bar-chart-3" class="w-4 h-4"></i> Analyze & Score';
+    lucide.createIcons();
+}
+
+function renderScores(d) {
+    // ATS ring
+    const ats = d.ats_score || 0;
+    const circumference = 326.73;
+    const offset = circumference - (ats / 100) * circumference;
+    const ring = document.getElementById('atsRing');
+    ring.style.strokeDashoffset = offset;
+    ring.style.color = ats >= 70 ? '#10b981' : ats >= 40 ? '#f59e0b' : '#ef4444';
+    document.getElementById('atsScoreNum').textContent = Math.round(ats);
+    document.getElementById('qualityLabel').textContent = d.quality_label || '—';
+
+    // Sub-scores
+    const sk = d.skill_score?.score || 0;
+    const gr = d.grammar_score?.score || 0;
+    const kw = d.keyword_score?.score || 0;
+    const st = d.structure_score?.score || 0;
+
+    document.getElementById('skillScoreNum').textContent = Math.round(sk);
+    document.getElementById('grammarScoreNum').textContent = Math.round(gr);
+    document.getElementById('keywordScoreNum').textContent = Math.round(kw);
+    document.getElementById('structureScoreNum').textContent = Math.round(st);
+
+    setTimeout(() => {
+        document.getElementById('skillBar').style.width = sk + '%';
+        document.getElementById('grammarBar').style.width = gr + '%';
+        document.getElementById('keywordBar').style.width = kw + '%';
+        document.getElementById('structureBar').style.width = st + '%';
+    }, 100);
+
+    // Feedback
+    const fb = document.getElementById('feedbackList');
+    fb.innerHTML = '';
+    const allFeedback = [
+        ...(d.skill_score?.feedback || []),
+        ...(d.grammar_score?.feedback || []),
+        ...(d.keyword_score?.feedback || []),
+        ...(d.structure_score?.feedback || []),
+    ];
+    allFeedback.forEach(f => {
+        fb.innerHTML += `<div class="flex items-start gap-2 text-xs"><i data-lucide="arrow-right" class="w-3 h-3 mt-0.5 text-muted shrink-0"></i><span>${esc(f)}</span></div>`;
+    });
+    lucide.createIcons();
+}
+
+// ─── Improvement Guide (Global Standards) ───────────
+async function getImprovementGuide() {
+    const role = document.getElementById('targetRole').value;
+    const btn = document.getElementById('getGuideBtn');
+    
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-3 h-3 spin"></i> Analyzing...`;
+    btn.disabled = true;
+    lucide.createIcons();
+
+    const form = new FormData();
+    form.append('section', 'improvements');
+    if (role) form.append('target_role', role);
+
+    try {
+        const r = await fetch(`${API}/api/resume/enhance`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok && d.improvement_guide?.guide) {
+            renderImprovementGuide(d.improvement_guide.guide);
+            showToast('Guide generated', 'success');
+        } else {
+            throw new Error('Failed to generate guide');
+        }
+    } catch (e) {
+        showToast('Failed to fetch improvement guide. Ensure target role is specified.', 'error');
+    } finally {
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i> Get Global Standards Guide`;
+        btn.disabled = false;
+        lucide.createIcons();
+    }
+}
+
+function renderImprovementGuide(guide) {
+    const container = document.getElementById('improvementGuideList');
+    container.innerHTML = '';
+    container.classList.remove('hidden');
+    
+    guide.forEach(item => {
+        container.innerHTML += `
+            <div class="p-4 bg-accents border border-border rounded-md mt-2">
+                <div class="text-[10px] font-bold text-foreground uppercase tracking-widest mb-1.5 select-none text-emerald-500">${esc(item.category)}</div>
+                <div class="text-xs text-muted leading-relaxed">${esc(item.what_to_add)}</div>
+            </div>
+        `;
+    });
+}
+
+// ─── Tabs ───────────────────────────────────────────
+function switchTab(tab) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('tab-active');
+        el.classList.add('text-muted');
+    });
+    document.getElementById('tab-' + tab).classList.remove('hidden');
+    const btn = document.querySelector(`[data-tab="${tab}"]`);
+    btn.classList.add('tab-active');
+    btn.classList.remove('text-muted');
+}
+
+// ─── Enhance ────────────────────────────────────────
+async function enhanceResume(section) {
+    showToast('AI is working...', 'loading', 10000);
+    const form = new FormData();
+    form.append('section', section);
+    const role = document.getElementById('targetRole').value;
+    if (role) form.append('target_role', role);
+
+    try {
+        const r = await fetch(`${API}/api/resume/enhance`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok) {
+            renderEnhancement(d, section);
+            showToast('Enhancement complete', 'success');
+        } else throw new Error(d.detail);
+    } catch (e) {
+        showToast('Enhancement failed', 'error');
+    }
+}
+
+function renderEnhancement(d, section) {
+    const panel = document.getElementById('enhanceResults');
+    const content = document.getElementById('enhanceContent');
+    panel.classList.remove('hidden');
+    content.innerHTML = '';
+
+    if (d.enhanced_bullets) {
+        content.innerHTML += '<h4 class="font-semibold text-foreground text-xs uppercase tracking-wider mb-2">✦ Rewritten Bullets</h4>';
+        d.enhanced_bullets.forEach(b => {
+            content.innerHTML += `
+                <div class="border-l-2 border-border pl-3 mb-3">
+                    <div class="text-xs text-muted line-through mb-1">${esc(b.original)}</div>
+                    <div class="text-sm text-foreground font-medium">${esc(b.improved)}</div>
+                    <div class="text-[10px] text-muted mt-0.5 italic">${esc(b.reasoning)}</div>
+                </div>`;
+        });
+    }
+
+    if (d.enhanced_summary) {
+        content.innerHTML += `<h4 class="font-semibold text-foreground text-xs uppercase tracking-wider mb-2 mt-4">✦ Professional Summary</h4>
+            <p class="text-sm leading-relaxed bg-accents p-3 rounded border border-border">${esc(d.enhanced_summary.summary)}</p>`;
+    }
+
+    if (d.skill_suggestions?.suggestions?.length) {
+        content.innerHTML += '<h4 class="font-semibold text-foreground text-xs uppercase tracking-wider mb-2 mt-4">✦ Suggested Skills</h4>';
+        d.skill_suggestions.suggestions.forEach(s => {
+            const color = s.priority === 'high' ? 'text-red-400' : s.priority === 'medium' ? 'text-yellow-400' : 'text-muted';
+            content.innerHTML += `<div class="flex items-center gap-2 text-xs mb-1.5">
+                <span class="font-medium">${esc(s.skill)}</span>
+                <span class="${color} text-[10px]">[${s.priority}]</span>
+                <span class="text-muted">— ${esc(s.reason)}</span>
+            </div>`;
+        });
+    }
+
+    if (d.ats_tips?.suggestions?.length) {
+        content.innerHTML += '<h4 class="font-semibold text-foreground text-xs uppercase tracking-wider mb-2 mt-4">✦ ATS Optimization</h4>';
+        d.ats_tips.suggestions.forEach(t => {
+            content.innerHTML += `<div class="flex items-start gap-2 text-xs mb-2">
+                <span class="px-1.5 py-0.5 rounded bg-accents border border-border text-[10px] shrink-0">${t.category}</span>
+                <span>${esc(t.tip)}</span>
+            </div>`;
+        });
+    }
+}
+
+// ─── Compare ────────────────────────────────────────
+async function compareResume() {
+    const jd = document.getElementById('jdInput').value.trim();
+    if (!jd) { showToast('Paste a job description first', 'error'); return; }
+
+    showToast('Comparing...', 'loading', 5000);
+    const form = new FormData();
+    form.append('job_description', jd);
+
+    try {
+        const r = await fetch(`${API}/api/resume/compare`, { method: 'POST', body: form });
+        const d = await r.json();
+        if (r.ok) {
+            renderComparison(d);
+            showToast('Comparison complete', 'success');
+        } else throw new Error(d.detail);
+    } catch (e) {
+        showToast('Comparison failed', 'error');
+    }
+}
+
+function renderComparison(d) {
+    const c = d.comparison;
+    document.getElementById('compareResults').classList.remove('hidden');
+
+    const sim = c.overall_similarity || 0;
+    document.getElementById('simScore').textContent = Math.round(sim) + '%';
+    document.getElementById('simLevel').textContent = c.match_level || '';
+    setTimeout(() => {
+        document.getElementById('simBar').style.width = sim + '%';
+    }, 100);
+
+    const mkw = document.getElementById('matchingKW');
+    mkw.innerHTML = '';
+    (c.matching_keywords || []).forEach(k => {
+        mkw.innerHTML += `<span class="px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950 text-[10px] text-emerald-700 dark:text-emerald-300">${esc(k)}</span>`;
+    });
+
+    const miss = document.getElementById('missingKW');
+    miss.innerHTML = '';
+    (c.missing_keywords || []).forEach(k => {
+        miss.innerHTML += `<span class="px-2 py-0.5 rounded border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950 text-[10px] text-red-600 dark:text-red-300">${esc(k)}</span>`;
+    });
+}
+
+// ─── PDF Templates ──────────────────────────────────
+async function loadTemplates() {
+    try {
+        const r = await fetch(`${API}/api/resume/templates`);
+        const d = await r.json();
+        const grid = document.getElementById('templateGrid');
+        grid.innerHTML = '';
+        (d.templates || []).forEach(t => {
+            const isActive = t.id === selectedTemplate;
+            grid.innerHTML += `
+                <button onclick="selectTemplate('${t.id}')" id="tpl-${t.id}"
+                    class="vercel-card p-4 text-left transition-all ${isActive ? 'border-foreground' : ''}">
+                    <div class="text-sm font-semibold mb-1">${esc(t.name)}</div>
+                    <div class="text-[10px] text-muted">${esc(t.description)}</div>
+                </button>`;
+        });
+    } catch (e) {}
+}
+
+function selectTemplate(id) {
+    selectedTemplate = id;
+    document.querySelectorAll('[id^="tpl-"]').forEach(el => el.classList.remove('border-foreground'));
+    document.getElementById('tpl-' + id)?.classList.add('border-foreground');
+}
+
+async function generatePDF() {
+    showToast('Generating Document...', 'loading', 5000);
+    const form = new FormData();
+    form.append('template_id', selectedTemplate);
+
+    try {
+        const r = await fetch(`${API}/api/resume/generate-pdf`, { method: 'POST', body: form });
+        if (r.ok) {
+            const blob = await r.blob();
+            const ct = r.headers.get('content-type') || '';
+            const ext = ct.includes('pdf') ? '.pdf' : '.tex';
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `resume_${selectedTemplate}${ext}`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            if (ext === '.tex') {
+                showToast('pdflatex missing locally. Downloaded .tex source for Overleaf!', 'info', 8000);
+            } else {
+                showToast('PDF downloaded successfully!', 'success');
+            }
+        } else {
+            const d = await r.json();
+            throw new Error(d.detail);
+        }
+    } catch (e) {
+        showToast('Document generation failed', 'error');
+    }
+}
+
+// ─── Utils ──────────────────────────────────────────
+function esc(text) {
+    if (!text) return '';
+    return String(text).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+</script>
+</body>
+</html>

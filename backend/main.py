@@ -12,7 +12,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import pandas as pd
@@ -40,6 +40,21 @@ from backend.llm_service import (
     is_available as llm_available,
 )
 from backend.rag import rag_recommend
+from backend.resume_scorer import score_resume, classify_resume_quality
+from backend.resume_enhancer import (
+    enhance_bullets,
+    generate_professional_summary,
+    suggest_missing_skills,
+    optimize_for_ats,
+    get_improvement_guide,
+)
+from backend.resume_analyzer import (
+    compare_resume_to_jd,
+    detect_career_stage,
+    analyze_skill_gaps,
+)
+from backend.pdf_generator import generate_resume_pdf, get_available_templates
+from backend.embeddings import encode_text
 
 # ─── Global State ────────────────────────────────────────────────────────────
 
@@ -132,6 +147,18 @@ async def serve_frontend():
             return HTMLResponse(content=f.read())
     return HTMLResponse(
         content="<h1>Frontend not found</h1><p>Place index.html in frontend/ folder.</p>"
+    )
+
+
+@app.get("/resume-review", response_class=HTMLResponse)
+async def serve_resume_review():
+    """Serve the Resume Review frontend page."""
+    review_path = os.path.join(FRONTEND_DIR, "resume-review.html")
+    if os.path.exists(review_path):
+        with open(review_path, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse(
+        content="<h1>Resume Review page not found</h1><p>Place resume-review.html in frontend/ folder.</p>"
     )
 
 
@@ -369,10 +396,146 @@ async def system_info():
             "rag_pipeline": (
                 "✅ Available" if llm_available() else "⚠️  Requires GROQ_API_KEY"
             ),
+            "resume_review": "✅ Available",
             "scheduler": "📋 Available (see docs for setup with APScheduler)",
         },
         "data_persistence": "💾 Dataset from postings.csv",
     }
+
+
+# ─── Resume Review Endpoints ────────────────────────────────────────────────
+
+
+@app.post("/api/resume/score")
+async def score_uploaded_resume(
+    target_role: str = Form(default=None),
+):
+    """Score the uploaded resume using ensemble scoring."""
+    global current_resume
+    if current_resume is None:
+        raise HTTPException(
+            status_code=400, detail="No resume uploaded. Upload a resume first."
+        )
+
+    try:
+        scores = score_resume(current_resume, target_role)
+
+        # Get GMM quality classification
+        raw_text = current_resume.get("raw_text", "")
+        if raw_text:
+            embedding = encode_text(raw_text[:1000])
+            quality = classify_resume_quality(embedding)
+            scores["gmm_quality"] = quality
+
+        # Career stage detection
+        career = detect_career_stage(current_resume)
+        scores["career_stage"] = career
+
+        return scores
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error scoring resume: {str(e)}")
+
+
+@app.post("/api/resume/enhance")
+async def enhance_resume(
+    section: str = Form(default="bullets"),
+    target_role: str = Form(default=None),
+):
+    """Enhance resume sections using AI."""
+    global current_resume
+    if current_resume is None:
+        raise HTTPException(status_code=400, detail="No resume uploaded.")
+
+    try:
+        result = {}
+
+        if section == "bullets" or section == "all":
+            bullets = current_resume.get("experience", [])
+            if bullets:
+                result["enhanced_bullets"] = await enhance_bullets(
+                    bullets[:8], target_role
+                )
+
+        if section == "summary" or section == "all":
+            result["enhanced_summary"] = await generate_professional_summary(
+                current_resume, target_role
+            )
+
+        if section == "skills" or section == "all":
+            result["skill_suggestions"] = await suggest_missing_skills(
+                current_resume, target_role
+            )
+
+        if section == "ats" or section == "all":
+            raw_text = current_resume.get("raw_text", "")
+            result["ats_tips"] = await optimize_for_ats(raw_text, target_role)
+
+        if section == "improvements" or section == "all":
+            raw_text = current_resume.get("raw_text", "")
+            result["improvement_guide"] = await get_improvement_guide(
+                raw_text, target_role
+            )
+
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error enhancing resume: {str(e)}")
+
+
+@app.post("/api/resume/compare")
+async def compare_resume(
+    job_description: str = Form(...),
+):
+    """Compare uploaded resume against a job description."""
+    global current_resume
+    if current_resume is None:
+        raise HTTPException(status_code=400, detail="No resume uploaded.")
+
+    try:
+        raw_text = current_resume.get("raw_text", "")
+        comparison = compare_resume_to_jd(raw_text, job_description)
+
+        # Also get skill gap analysis if we can detect a role
+        skill_gaps = None
+        # Try to extract role from JD
+        jd_first_line = job_description.strip().split("\n")[0][:100]
+        if jd_first_line:
+            skill_gaps = analyze_skill_gaps(current_resume, jd_first_line)
+
+        return {
+            "comparison": comparison,
+            "skill_gaps": skill_gaps,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error comparing resume: {str(e)}")
+
+
+@app.get("/api/resume/templates")
+async def list_templates():
+    """List available resume PDF templates."""
+    return {"templates": get_available_templates()}
+
+
+@app.post("/api/resume/generate-pdf")
+async def generate_pdf(
+    template_id: str = Form(default="template1"),
+):
+    """Generate a formatted PDF resume from uploaded data."""
+    global current_resume
+    if current_resume is None:
+        raise HTTPException(status_code=400, detail="No resume uploaded.")
+
+    try:
+        filepath, media_type, downloaded_filename = generate_resume_pdf(
+            resume_data=current_resume,
+            template_id=template_id,
+        )
+        return FileResponse(
+            filepath,
+            media_type=media_type,
+            filename=downloaded_filename,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generating PDF: {str(e)}")
 
 
 # ─── Run ──────────────────────────────────────────────────────────────────────
